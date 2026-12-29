@@ -1,111 +1,70 @@
-# Vault: Secure Password & TOTP Manager
+<h1 align="center">Vault</h1>
 
-## Overview
-Vault is a full-stack, open-source password and TOTP (Time-based One-Time Password) manager. It features strong cryptography, a modern web frontend, and a robust Node.js/Express backend. The project is designed for both personal and small team use, with a focus on security and usability.
+<p align="center">A password manager and 2FA authenticator where the server only stores ciphertext for your secrets.</p>
 
----
+<p align="center"><img src="docs/images/passwords.png" width="100%" alt="Vault password list, unlocked"></p>
 
-## Table of Contents
-- [Features](#features)
-- [Architecture](#architecture)
-- [Cryptography](#cryptography)
-- [Backend](#backend)
-- [Frontend](#frontend)
-- [Database](#database)
-- [Setup & Deployment](#setup--deployment)
-- [Security Notes](#security-notes)
+I built it to learn how password managers work. Usernames, passwords and TOTP secrets are encrypted in the browser with a key made from your master password. The server never receives that password.
 
----
+<p align="center"><img src="docs/images/totp.png" width="100%" alt="Vault TOTP screen with live codes"></p>
+
+## What the server sees
+
+This is what the browser sends when you save a password (values shortened):
+
+```json
+{
+  "serviceName": "github.com",
+  "loginUsernameEncrypted": "2d0d84c3f1d24434...",
+  "loginPasswordEncrypted": "038202ff2973d9fd...",
+  "passwordIv": "28cc250c44b741ac...",
+  "passwordAuthTag": "807060eb290f98e2...",
+  "salt": "1074cc3f5f7bd4a7..."
+}
+```
+
+`serviceName` is **not** encrypted, so whoever runs the server can see which sites you have saved.
+
+## How the encryption works
+
+| Step | Detail |
+|---|---|
+| Key | PBKDF2-SHA256, 100,000 iterations, with a random 32-byte salt per entry |
+| Encryption | AES-256-GCM through the browser's WebCrypto API, with a new IV per field |
+| Master password | Kept in memory only. Reloading the page locks the vault |
+| Account password | Separate from the master password, hashed with bcrypt |
+| Session | JWT that expires after one hour |
+
+There is no recovery. If you forget the master password, the data cannot be decrypted.
 
 ## Features
-- Secure password storage (AES-GCM encryption)
-- TOTP (2FA) secret management
-- User authentication (JWT-based)
-- Master password for client-side encryption
-- Role-based access (admin/user, optional)
-- Audit logging (optional, can be removed for MVP)
-- Modern React/Next.js frontend
-- Responsive UI with Tailwind CSS
 
----
+- Passwords with search, copy, show and hide, and favorites
+- TOTP codes generated in the browser
+- Audit log of sign-ins and new entries, visible to admins ([setup](ADMIN_SETUP.md))
 
-## Architecture
+## Run it
+
+You need Node.js and PostgreSQL.
+
+```bash
+# backend, on http://localhost:3001
+cd backend
+npm install
+cp .env.example .env      # set DATABASE_URL and JWT_SECRET
+npm run migrate
+npm run dev
 ```
-[User] ⇄ [Frontend (Next.js)] ⇄ [Backend (Express.js)] ⇄ [PostgreSQL (Prisma ORM)]
+
+```bash
+# frontend, on http://localhost:3000
+cd frontend
+npm install
+npm run dev
 ```
-- **Frontend**: Next.js (React), communicates with backend via REST API
-- **Backend**: Express.js, handles authentication, API, and database
-- **Database**: PostgreSQL, managed via Prisma ORM
+
+**Stack:** Next.js 15, React 19, Tailwind CSS, Express 5, Prisma and PostgreSQL.
 
 ---
 
-## Cryptography
-- **Client-side encryption**: All sensitive data (passwords, TOTP secrets) are encrypted in the browser using AES-GCM before being sent to the backend.
-- **Master Password**: Never leaves the client. Used to derive encryption keys (PBKDF2 or similar).
-- **Backend**: Stores only encrypted blobs and metadata. No plaintext secrets are ever stored.
-- **TOTP**: Secrets are encrypted and stored, never exposed in plaintext to the backend.
-- **Password Hashing**: User passwords are hashed with bcrypt before storage.
-
----
-
-## Backend
-- **Framework**: Node.js with Express.js
-- **Authentication**: JWT tokens, with middleware for protected routes
-- **ORM**: Prisma for PostgreSQL
-- **API Endpoints**: User registration, login, credential CRUD, TOTP CRUD
-- **Environment Variables**: Uses dotenv for config (see `.env.example`)
-- **Audit Logging**: (Optional) Logs key events for admin review
-
----
-
-## Frontend
-- **Framework**: Next.js (React)
-- **UI**: Tailwind CSS for styling
-- **State Management**: React Context for auth and master password
-- **Encryption**: Uses WebCrypto API for AES-GCM encryption/decryption
-- **Features**: Add/edit/delete credentials, TOTP management, master password modal, responsive design
-
----
-
-## Database
-- **User**: Stores user info, hashed password, and role
-- **Credential**: Stores encrypted username/password blobs and metadata
-- **TOTP**: Stores encrypted TOTP secrets and metadata
-- **AuditLog**: (Optional) Stores audit events for admin review
-
----
-
-## Setup & Deployment
-### Local Development
-1. Clone the repo
-2. Install dependencies in both `backend/` and `frontend/`
-3. Set up PostgreSQL and configure `.env` files
-4. Run migrations: `npm run migrate` in backend
-5. Start backend: `npm run dev` in backend
-6. Start frontend: `npm run dev` in frontend
-
-### Production (AWS Example)
-- Deploy backend to AWS Lambda or EC2
-- Use Amazon RDS for PostgreSQL
-- Store secrets in AWS Secrets Manager
-- Set environment variables for production
-- Use a CDN (CloudFront) for frontend
-
----
-
-## Security Notes
-- **Master password is never sent to the server**
-- **All sensitive data is encrypted client-side**
-- **JWT tokens are used for session management**
-- **Audit logging and admin roles are optional and can be removed for MVP**
-- **Regularly update dependencies and review security best practices**
-
----
-
-## Contributing
-Pull requests and issues are welcome! Please see CONTRIBUTING.md for guidelines.
-
----
-
-## License
-MIT 
+This is a study project and has not had a security audit. Please don't keep your real passwords in it. The screenshots use sample data.
